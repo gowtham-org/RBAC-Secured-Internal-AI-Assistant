@@ -44,6 +44,8 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 # Initialize FastAPI app
 # -----------------------------
 app = FastAPI()
+from app.tracing import setup_tracing
+setup_tracing(app)
 security = HTTPBasic()
 
 # Auto metrics: request count, latency, status codes per endpoint.
