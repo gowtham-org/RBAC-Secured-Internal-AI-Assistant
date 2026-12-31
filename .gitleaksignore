@@ -1,0 +1,4 @@
+c2951d626f7419bfc99fa8718c4fe260696da544:k8s/jobs/embed-job.yaml:generic-api-key:12
+bb5ce091c0fe26da0a4a91c841dadd6ca9ff9cba:k8s/jobs/embed-job.yaml:generic-api-key:12
+b69221b890f8beb96baff3dc497a55f92bfb79a5:README.md:curl-auth-user:300
+db002d9d1dcbee574a402b071efb688997ac9add:README.md:curl-auth-user:231
