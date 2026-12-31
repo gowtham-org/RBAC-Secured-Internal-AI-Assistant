@@ -46,12 +46,28 @@ prometheus:
 
 alertmanager:
   alertmanagerSpec:
+    secrets:
+      - pagerduty-key
     resources:
       requests:
         cpu: 10m
         memory: 32Mi
       limits:
         memory: 128Mi
+  config:
+    route:
+      receiver: "null"
+      group_by: ["alertname"]
+      routes:
+        - receiver: pagerduty
+          matchers:
+            - service="rolechat"
+            - severity="critical"
+    receivers:
+      - name: "null"
+      - name: pagerduty
+        pagerduty_configs:
+          - routing_key_file: /etc/alertmanager/secrets/pagerduty-key/routing-key
 
 grafana:
   grafana.ini:
