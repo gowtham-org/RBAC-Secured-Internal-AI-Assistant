@@ -9,4 +9,4 @@ resources:
 images:
 - name: gowthamchowdam94/role-chatbot-api
   newName: gowthamchowdam94/role-chatbot-api
-  newTag: 0f3e1384743e2909953e5c51f8cf72b6c678e864
+  newTag: 2f16e0ad62178ecb81faae112ea7156ddb063e59
