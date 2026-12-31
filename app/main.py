@@ -12,6 +12,7 @@ import logging
 import os
 import time
 
+from opentelemetry import trace
 from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from dotenv import load_dotenv
@@ -27,6 +28,7 @@ from app.users_loader import verify_user
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer("rolechat")
 
 # -----------------------------
 # Env + Google Client Setup
@@ -147,20 +149,32 @@ async def chat(request: Request, user=Depends(authenticate)):
         # Role-based retrieval
         # -----------------------------
         with m.RETRIEVAL_SECONDS.time():
-            if "c-levelexecutives" in user_role:
-                docs = vectordb.similarity_search(message, k=3)
-                if not docs:
-                    docs = vectordb.similarity_search(
-                        message,
-                        k=5,
-                        filter={"role": {"$in": ["engineering", "hr", "finance", "marketing", "general"]}},
+            with tracer.start_as_current_span("embed_query"):
+                query_vector = embedding_function.embed_query(message)
+
+            with tracer.start_as_current_span("chroma_search") as span:
+                span.set_attribute("users.role", user["role"])
+
+                if "c-levelexecutives" in user_role:
+                    docs = vectordb.similarity_search_by_vector(query_vector, k=3)
+                    if not docs:
+                        docs = vectordb.similarity_search_by_vector(
+                            query_vector,
+                            k=5,
+                            filter={"role": {"$in": ["engineering", "hr", "finance", "marketing", "general"]}},
+                        )
+
+                elif "employee" in user_role:
+                    docs = vectordb.similarity_search_by_vector(
+                        query_vector, k=3, filter={"category": "general"}
                     )
 
-            elif "employee" in user_role:
-                docs = vectordb.similarity_search(message, k=3, filter={"category": "general"})
+                else:
+                    docs = vectordb.similarity_search_by_vector(
+                        query_vector, k=3, filter={"role": user["role"]}
+                    )
 
-            else:
-                docs = vectordb.similarity_search(message, k=3, filter={"role": user["role"]})
+                span.set_attribute("docs.count", len(docs))
 
         logger.info(
             "chat request | user=%s role=%s docs_returned=%d",
@@ -199,7 +213,13 @@ Answer:
         # -----------------------------
         try:
             with m.LLM_SECONDS.time():
-                result = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
+                with tracer.start_as_current_span("gemini_generate") as span:
+                    span.set_attribute("gemini.model", GEMINI_MODEL)
+                    result = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
+                    usage = getattr(result, "usage_metadata", None)
+                    if usage:
+                        span.set_attribute("gemini.input_tokens", usage.prompt_token_count or 0)
+                        span.set_attribute("gemini.output_tokens", usage.candidates_token_count or 0)
         except Exception as exc:
             m.GEMINI_ERRORS.labels(
                 stage="generation", error_type=m.classify_gemini_error(exc)
