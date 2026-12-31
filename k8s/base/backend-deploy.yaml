@@ -34,6 +34,8 @@ spec:
               value: "9100"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: "http://jaeger.monitoring.svc.cluster.local:4318"
+            - name: OTEL_PYTHON_FASTAPI_EXCLUDED_URLS
+              value: "healthz,metrics"
 
           livenessProbe:
             httpGet:

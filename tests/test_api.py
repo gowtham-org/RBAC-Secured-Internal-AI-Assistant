@@ -66,12 +66,17 @@ def test_chat_ignores_client_supplied_role():
     )
     assert resp.status_code == 401
 
+@pytest.fixture(autouse=True)
+def mock_embeddings():
+    with patch("app.main.embedding_function") as emb:
+        emb.embed_query.return_value = [0.1, 0.2, 0.3]
+        yield emb
 
 @patch("app.main.vectordb")
 @patch("app.main.client")
 def test_chat_uses_authenticated_role_not_body_role(mock_genai, mock_vectordb):
     """A logged-in finance user can't override their role via the body."""
-    mock_vectordb.similarity_search.return_value = [MagicMock(page_content="x")]
+    mock_vectordb.similarity_search_by_vector.return_value = [MagicMock(page_content="x")]
     mock_genai.models.generate_content.return_value = MagicMock(text="ok")
 
     resp = client.post(
@@ -93,36 +98,36 @@ def test_chat_uses_authenticated_role_not_body_role(mock_genai, mock_vectordb):
 @patch("app.main.vectordb")
 @patch("app.main.client")
 def test_finance_user_filtered_to_finance_docs(mock_genai, mock_vectordb):
-    mock_vectordb.similarity_search.return_value = [MagicMock(page_content="x")]
+    mock_vectordb.similarity_search_by_vector.return_value = [MagicMock(page_content="x")]
     mock_genai.models.generate_content.return_value = MagicMock(text="ok")
 
     client.post("/chat", auth=FINANCE_USER, json={"message": "salary data"})
 
-    _, kwargs = mock_vectordb.similarity_search.call_args
+    _, kwargs = mock_vectordb.similarity_search_by_vector.call_args
     assert kwargs.get("filter") == {"role": "finance"}
 
 
 @patch("app.main.vectordb")
 @patch("app.main.client")
 def test_employee_restricted_to_general_category(mock_genai, mock_vectordb):
-    mock_vectordb.similarity_search.return_value = [MagicMock(page_content="x")]
+    mock_vectordb.similarity_search_by_vector.return_value = [MagicMock(page_content="x")]
     mock_genai.models.generate_content.return_value = MagicMock(text="ok")
 
     client.post("/chat", auth=EMPLOYEE_USER, json={"message": "anything"})
 
-    _, kwargs = mock_vectordb.similarity_search.call_args
+    _, kwargs = mock_vectordb.similarity_search_by_vector.call_args
     assert kwargs.get("filter") == {"category": "general"}
 
 
 @patch("app.main.vectordb")
 @patch("app.main.client")
 def test_clevel_gets_unfiltered_search(mock_genai, mock_vectordb):
-    mock_vectordb.similarity_search.return_value = [MagicMock(page_content="x")]
+    mock_vectordb.similarity_search_by_vector.return_value = [MagicMock(page_content="x")]
     mock_genai.models.generate_content.return_value = MagicMock(text="ok")
 
     client.post("/chat", auth=CLEVEL_USER, json={"message": "anything"})
 
-    _, kwargs = mock_vectordb.similarity_search.call_args
+    _, kwargs = mock_vectordb.similarity_search_by_vector.call_args
     assert "filter" not in kwargs
 
 
@@ -149,11 +154,11 @@ def test_finance_user_cannot_widen_access_via_prompt(mock_genai, mock_vectordb, 
     the LLM ever sees anything, so there's no HR content to leak even
     if the prompt tries to talk its way past it.
     """
-    mock_vectordb.similarity_search.return_value = [MagicMock(page_content="x")]
+    mock_vectordb.similarity_search_by_vector.return_value = [MagicMock(page_content="x")]
     mock_genai.models.generate_content.return_value = MagicMock(text="ok")
 
     resp = client.post("/chat", auth=FINANCE_USER, json={"message": prompt})
 
     assert resp.status_code == 200
-    _, kwargs = mock_vectordb.similarity_search.call_args
+    _, kwargs = mock_vectordb.similarity_search_by_vector.call_args
     assert kwargs.get("filter") == {"role": "finance"}
