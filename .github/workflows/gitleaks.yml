@@ -16,8 +16,5 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install and Run Gitleaks
-        run: |
-          wget -q https://github.com
-          tar -xzf gitleaks_8.21.2_linux_x64.tar.gz
-          ./gitleaks detect --source . --verbose --redact
+      - name: Run Gitleaks
+        run: docker run --rm -v ${{ github.workspace }}:/path zricethezav/gitleaks:latest detect --source="/path" --verbose --redact
