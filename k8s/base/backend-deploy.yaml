@@ -32,6 +32,8 @@ spec:
               value: /config/users.json
             - name: METRICS_PORT
               value: "9100"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://jaeger.monitoring.svc.cluster.local:4318"
 
           livenessProbe:
             httpGet:
